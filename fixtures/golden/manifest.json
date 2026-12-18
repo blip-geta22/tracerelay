@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "session_id": "golden-stall-001",
+  "device_id": "synthetic-001",
+  "source": "synthetic",
+  "sample_period_ms": 100,
+  "capture_end_ms": 1000,
+  "events_sha256": "54d7ad4c2f107d1ff04ed0dc79d5cfa267f2b8433342190b27f8fbd0a70a830d"
+}
