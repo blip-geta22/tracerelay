@@ -1,4 +1,4 @@
-// tracerelay-replay CLI (Day 2).
+// tracerelay-replay CLI (Day 2-3).
 // Exit codes: 0 = replay ran, 2 = invalid input or usage.
 #include <fstream>
 #include <iostream>
@@ -59,17 +59,19 @@ int main(int argc, char** argv) {
     return 2;
   }
   if (impl != "reference") {
-    std::cerr << "error: only --impl reference exists on Day 2, got '" << impl << "'\n";
+    std::cerr << "error: only --impl reference exists so far, got '" << impl << "'\n";
     return 2;
   }
   try {
-    auto events = tracerelay::ParseEventsCsv(ReadFile(input));
+    std::string raw = ReadFile(input);
+    auto events = tracerelay::ParseEventsCsv(raw);
     auto rules = tracerelay::ParseRules(ReadFile(config_path));
     if (!events.empty() && events.back().observed_ms > end_ms) {
       throw std::runtime_error("last observed_ms is after --end-ms");
     }
-    auto incidents = tracerelay::DetectStalls(events, end_ms, rules.stall_ms);
-    std::string report = tracerelay::ReportJson(events, incidents, end_ms, rules, impl);
+    auto incidents = tracerelay::DetectIncidents(events, end_ms, rules);
+    std::string report = tracerelay::ReportJson(
+        events, incidents, end_ms, rules, impl, tracerelay::Sha256Hex(raw));
     if (output.empty()) {
       std::cout << report;
     } else {

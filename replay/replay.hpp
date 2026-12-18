@@ -1,5 +1,6 @@
 #pragma once
-// TraceRelay replay core (Day 2): virtual clock + reference stall detector.
+// TraceRelay replay core (Day 2-3): virtual clock, reference stall
+// and flatline detectors.
 // The detector iterates recorded arrival order and never sleeps; replay
 // time comes from observed_ms in the trace, not from the wall clock.
 #include <cstdint>
@@ -19,12 +20,12 @@ struct Event {
 
 struct Rules {
   int64_t stall_ms = 300;
-  int64_t flatline_samples = 4;  // parsed now, detector lands Day 3
+  int64_t flatline_samples = 4;
   int64_t window_samples = 3;    // parsed now, metrics land Day 6
 };
 
 struct Incident {
-  std::string type;  // "stall"
+  std::string type;  // "stall" or "flatline"
   int64_t start_ms = 0;
   int64_t end_ms = 0;
   bool open_at_end = false;
@@ -46,9 +47,27 @@ std::vector<Incident> DetectStalls(const std::vector<Event>& events,
                                    int64_t capture_end_ms,
                                    int64_t stall_ms);
 
+// Combined reference detector (stall + flatline), incidents sorted
+// by start_ms then type. Flatline semantics:
+// - Opens on arrival of the flatline_samples-th consecutive
+//   identical value; start_ms is that sample's observed_ms.
+// - Closes at the first sample with a different value, or is
+//   open_at_end at capture end if the run never breaks.
+// - A stall ends any open flatline at the stall onset and resets
+//   the run, so the sample after a gap starts a fresh run even if
+//   its value matches the pre-gap value.
+std::vector<Incident> DetectIncidents(const std::vector<Event>& events,
+                                      int64_t capture_end_ms,
+                                      const Rules& rules);
+
+// Lowercase hex SHA-256 of the exact input bytes, so a report can
+// be tied to the trace it replayed (compare checks it).
+std::string Sha256Hex(const std::string& bytes);
+
 std::string ReportJson(const std::vector<Event>& events,
                        const std::vector<Incident>& incidents,
                        int64_t capture_end_ms, const Rules& rules,
-                       const std::string& impl);
+                       const std::string& impl,
+                       const std::string& trace_sha256 = "");
 
 }  // namespace tracerelay

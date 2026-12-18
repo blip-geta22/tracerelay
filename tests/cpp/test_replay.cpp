@@ -1,4 +1,4 @@
-// Day 2 C++ tests: reference stall detector edge semantics.
+// Day 2-3 C++ tests: stall and flatline detector edge semantics.
 // No test framework dependency; failures print and exit nonzero.
 #include <cassert>
 #include <iostream>
@@ -8,7 +8,10 @@
 
 #include "replay.hpp"
 
+using tracerelay::DetectIncidents;
 using tracerelay::DetectStalls;
+using tracerelay::Rules;
+using tracerelay::Sha256Hex;
 using tracerelay::Event;
 using tracerelay::ParseEventsCsv;
 using tracerelay::ParseRules;
@@ -35,6 +38,13 @@ static std::vector<Event> Trace(std::vector<int64_t> times) {
     e.value = 100;
     events.push_back(e);
   }
+  return events;
+}
+
+static std::vector<Event> TraceV(std::vector<int64_t> times,
+                                 std::vector<int64_t> values) {
+  auto events = Trace(times);
+  for (size_t i = 0; i < events.size(); ++i) events[i].value = values[i];
   return events;
 }
 
@@ -101,6 +111,63 @@ int main() {
     ParseRules("stall_ms=300\nbogus=1\nflatline_samples=4\nwindow_samples=3\n");
   } catch (const std::runtime_error&) { threw = true; }
   CHECK(threw);
+
+
+  // Flatline: opens on the 4th identical sample (t=300), closes
+  // when the value changes (t=500). Rules: stall 300, flatline 4.
+  Rules frules;
+  auto flat = DetectIncidents(
+      TraceV({0, 100, 200, 300, 400, 500}, {7, 7, 7, 7, 7, 9}), 600, frules);
+  CHECK(flat.size() == 1);
+  CHECK(flat[0].type == "flatline");
+  CHECK(flat[0].start_ms == 300 && flat[0].end_ms == 500);
+  CHECK(flat[0].open_at_end == false);
+
+  // Three identical samples never open a flatline (N=4).
+  CHECK(DetectIncidents(TraceV({0, 100, 200, 300}, {7, 7, 7, 9}), 400, frules)
+            .empty());
+
+  // Flatline still open at capture end (before any tail stall).
+  auto flat_open = DetectIncidents(
+      TraceV({0, 100, 200, 300}, {7, 7, 7, 7}), 400, frules);
+  CHECK(flat_open.size() == 1 && flat_open[0].open_at_end);
+  CHECK(flat_open[0].start_ms == 300 && flat_open[0].end_ms == 400);
+
+  // A stall ends an open flatline at the stall onset (300+300=600)
+  // and resets the run: the post-gap sample has the same value but
+  // counts as run length 1, so no second flatline opens.
+  auto flat_stall = DetectIncidents(
+      TraceV({0, 100, 200, 300, 1000, 1100, 1200}, {7, 7, 7, 7, 7, 7, 7}),
+      1300, frules);
+  CHECK(flat_stall.size() == 2);
+  CHECK(flat_stall[0].type == "flatline");
+  CHECK(flat_stall[0].start_ms == 300 && flat_stall[0].end_ms == 600);
+  CHECK(flat_stall[0].open_at_end == false);
+  CHECK(flat_stall[1].type == "stall");
+  CHECK(flat_stall[1].start_ms == 600 && flat_stall[1].end_ms == 1000);
+
+  // Tail stall also ends an open flatline at the stall onset.
+  auto flat_tail = DetectIncidents(
+      TraceV({0, 100, 200, 300}, {7, 7, 7, 7}), 1000, frules);
+  CHECK(flat_tail.size() == 2);
+  CHECK(flat_tail[0].type == "flatline" && flat_tail[0].end_ms == 600);
+  CHECK(flat_tail[0].open_at_end == false);
+  CHECK(flat_tail[1].type == "stall" && flat_tail[1].open_at_end);
+
+  // Golden trace through the combined detector: stall only, values
+  // are all distinct so no flatline.
+  auto combined = DetectIncidents(
+      TraceV({0, 100, 200, 600, 700, 800}, {100, 110, 120, 200, 210, 220}),
+      1000, frules);
+  CHECK(combined.size() == 1 && combined[0].type == "stall");
+  CHECK(combined[0].start_ms == 500 && combined[0].end_ms == 600);
+
+  // Empty trace: no incidents. SHA-256 known-answer ("abc").
+  CHECK(DetectIncidents({}, 1000, frules).empty());
+  CHECK(Sha256Hex("abc") ==
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+  CHECK(Sha256Hex("") ==
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
 
   if (failures == 0) std::cout << "all C++ replay tests passed\n";
   return failures == 0 ? 0 : 1;
