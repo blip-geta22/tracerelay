@@ -24,3 +24,20 @@
    C++: replay and incident decisions. No second detector in Python.
 8. **No invented measurements.** Benchmarks, test counts, and
    accuracy claims only after they are run and recorded.
+
+9. **Flatline opens on the Nth sample.** Start is the arrival of
+   the flatline_samples-th identical value, not the first of the
+   run, because that is when the monitor can first know. A stall
+   ends an open flatline at the stall onset and resets the run.
+10. **Compare gate is strict by default.** One-to-one matching
+    within 100 ms (one sample period), zero false-alarm budget,
+    zero detection-delay regression budget, per decision 6. A bad
+    baseline exits 2 and never passes a candidate. Exit codes:
+    0 pass, 1 candidate regression, 2 invalid input/baseline.
+11. **Idempotent ingest over exactly-once claims.** Exact retries
+    are duplicates, conflicting seq rejects the whole batch in one
+    transaction, no writes after sealing. SQLite WAL, synchronous
+    NORMAL, one local writer. The HTTP core is transport-agnostic:
+    FastAPI adapter when installed, stdlib fallback with the same
+    contract, loopback bind, per-device ingest tokens and a
+    separate operator token. No-token mode is local-only demo.
