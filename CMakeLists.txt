@@ -27,3 +27,17 @@ add_test(NAME golden_cli
     --config ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/golden/rules.conf
     --impl reference
     --output ${CMAKE_CURRENT_BINARY_DIR}/golden-report.json)
+
+# Window-update micro-benchmark: isolates O(window) rescan vs O(1)
+# ring update from CSV parsing and disk I/O (Day 8).
+add_executable(bench_window bench/bench_window.cpp)
+target_link_libraries(bench_window PRIVATE replay_core)
+
+# Ring impl must produce the same golden report incidents/window.
+add_test(NAME golden_cli_ring
+  COMMAND tracerelay-replay
+    --input ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/golden/events.csv
+    --end-ms 1000
+    --config ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/golden/rules.conf
+    --impl ring
+    --output ${CMAKE_CURRENT_BINARY_DIR}/golden-report-ring.json)

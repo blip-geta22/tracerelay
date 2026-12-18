@@ -15,6 +15,8 @@ using tracerelay::Sha256Hex;
 using tracerelay::Event;
 using tracerelay::ParseEventsCsv;
 using tracerelay::ParseRules;
+using tracerelay::ComputeWindowReference;
+using tracerelay::ComputeWindowRing;
 
 static int failures = 0;
 #define CHECK(cond)                                                     \
@@ -168,6 +170,41 @@ int main() {
         "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
   CHECK(Sha256Hex("") ==
         "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+
+  // Rolling window, hand-checked: values 100,110,120,200,210,220,
+  // window 3. Sums per sample: 100,210,330,430,530,630.
+  // final_count 3, final_sum 630, checksum 2230.
+  auto golden_events =
+      TraceV({0, 100, 200, 600, 700, 800}, {100, 110, 120, 200, 210, 220});
+  for (auto stats : {ComputeWindowReference(golden_events, 3),
+                     ComputeWindowRing(golden_events, 3)}) {
+    CHECK(stats.final_count == 3);
+    CHECK(stats.final_sum == 630);
+    CHECK(stats.checksum == 2230);
+  }
+
+  // Parity: deterministic pseudo-random trace (LCG, fixed seed),
+  // window sizes covering 1, small, wrap-heavy, and larger than n.
+  std::vector<Event> big;
+  uint32_t state = 12345;
+  for (int i = 0; i < 5000; ++i) {
+    state = state * 1664525u + 1013904223u;
+    Event e;
+    e.session_id = "s"; e.device_id = "d"; e.seq = i;
+    e.device_elapsed_ms = i * 100; e.observed_ms = i * 100;
+    e.value = static_cast<int64_t>((state >> 16) % 1024);
+    big.push_back(e);
+  }
+  for (int64_t w : {1, 2, 3, 7, 64, 1024, 5000, 8192}) {
+    auto ref = ComputeWindowReference(big, w);
+    auto ring = ComputeWindowRing(big, w);
+    CHECK(ref.final_count == ring.final_count);
+    CHECK(ref.final_sum == ring.final_sum);
+    CHECK(ref.checksum == ring.checksum);
+  }
+  // Empty trace: zero stats, no crash, both paths.
+  CHECK(ComputeWindowReference({}, 3).checksum == 0);
+  CHECK(ComputeWindowRing({}, 3).final_count == 0);
 
   if (failures == 0) std::cout << "all C++ replay tests passed\n";
   return failures == 0 ? 0 : 1;

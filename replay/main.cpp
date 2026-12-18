@@ -1,4 +1,6 @@
-// tracerelay-replay CLI (Day 2-3).
+// tracerelay-replay CLI (Day 2-6). --impl reference rescans the
+// rolling window; --impl ring uses the O(1) ring buffer. Incident
+// detection is shared, so both reports must agree except impl.
 // Exit codes: 0 = replay ran, 2 = invalid input or usage.
 #include <fstream>
 #include <iostream>
@@ -55,11 +57,11 @@ int main(int argc, char** argv) {
   }
   if (input.empty() || config_path.empty() || end_ms < 0) {
     std::cerr << "usage: tracerelay-replay --input trace.csv --end-ms 1000 "
-                 "--config rules.conf [--impl reference] [--output report.json]\n";
+                 "--config rules.conf [--impl reference|ring] [--output report.json]\n";
     return 2;
   }
-  if (impl != "reference") {
-    std::cerr << "error: only --impl reference exists so far, got '" << impl << "'\n";
+  if (impl != "reference" && impl != "ring") {
+    std::cerr << "error: --impl must be reference or ring, got '" << impl << "'\n";
     return 2;
   }
   try {
@@ -70,8 +72,12 @@ int main(int argc, char** argv) {
       throw std::runtime_error("last observed_ms is after --end-ms");
     }
     auto incidents = tracerelay::DetectIncidents(events, end_ms, rules);
+    auto window = (impl == "ring")
+                      ? tracerelay::ComputeWindowRing(events, rules.window_samples)
+                      : tracerelay::ComputeWindowReference(events, rules.window_samples);
     std::string report = tracerelay::ReportJson(
-        events, incidents, end_ms, rules, impl, tracerelay::Sha256Hex(raw));
+        events, incidents, end_ms, rules, impl, tracerelay::Sha256Hex(raw),
+        &window);
     if (output.empty()) {
       std::cout << report;
     } else {

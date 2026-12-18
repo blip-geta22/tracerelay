@@ -1,6 +1,6 @@
 #pragma once
-// TraceRelay replay core (Day 2-3): virtual clock, reference stall
-// and flatline detectors.
+// TraceRelay replay core (Day 2-6): virtual clock, stall and
+// flatline detectors, rolling-window metrics (reference + ring).
 // The detector iterates recorded arrival order and never sleeps; replay
 // time comes from observed_ms in the trace, not from the wall clock.
 #include <cstdint>
@@ -21,7 +21,7 @@ struct Event {
 struct Rules {
   int64_t stall_ms = 300;
   int64_t flatline_samples = 4;
-  int64_t window_samples = 3;    // parsed now, metrics land Day 6
+  int64_t window_samples = 3;    // rolling-window size in samples
 };
 
 struct Incident {
@@ -64,10 +64,28 @@ std::vector<Incident> DetectIncidents(const std::vector<Event>& events,
 // be tied to the trace it replayed (compare checks it).
 std::string Sha256Hex(const std::string& bytes);
 
+// Rolling-window metrics over the last window_samples values.
+// Both paths return identical stats; they differ only in cost:
+// reference rescans the window per sample, O(window) per update,
+// ring buffer evicts the oldest value and updates the sum in O(1).
+// checksum accumulates the window sum after every sample, so any
+// divergence in intermediate sums changes the final report.
+struct WindowStats {
+  int64_t window_samples = 0;
+  int64_t final_count = 0;  // samples in window after last event
+  int64_t final_sum = 0;
+  int64_t checksum = 0;
+};
+WindowStats ComputeWindowReference(const std::vector<Event>& events,
+                                   int64_t window_samples);
+WindowStats ComputeWindowRing(const std::vector<Event>& events,
+                              int64_t window_samples);
+
 std::string ReportJson(const std::vector<Event>& events,
                        const std::vector<Incident>& incidents,
                        int64_t capture_end_ms, const Rules& rules,
                        const std::string& impl,
-                       const std::string& trace_sha256 = "");
+                       const std::string& trace_sha256 = "",
+                       const WindowStats* window = nullptr);
 
 }  // namespace tracerelay

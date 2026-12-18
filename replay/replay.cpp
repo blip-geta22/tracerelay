@@ -227,6 +227,45 @@ std::vector<Incident> DetectIncidents(const std::vector<Event>& events,
   return incidents;
 }
 
+WindowStats ComputeWindowReference(const std::vector<Event>& events,
+                                   int64_t window_samples) {
+  WindowStats stats;
+  stats.window_samples = window_samples;
+  for (size_t i = 0; i < events.size(); ++i) {
+    size_t begin = (i + 1 > static_cast<size_t>(window_samples))
+                       ? i + 1 - static_cast<size_t>(window_samples)
+                       : 0;
+    int64_t sum = 0;
+    for (size_t j = begin; j <= i; ++j) sum += events[j].value;
+    stats.final_count = static_cast<int64_t>(i + 1 - begin);
+    stats.final_sum = sum;
+    stats.checksum += sum;
+  }
+  return stats;
+}
+
+WindowStats ComputeWindowRing(const std::vector<Event>& events,
+                              int64_t window_samples) {
+  WindowStats stats;
+  stats.window_samples = window_samples;
+  // Fixed-size ring: slot head % window holds the oldest value once
+  // full, so eviction is one subtraction, never a rescan.
+  std::vector<int64_t> ring(static_cast<size_t>(window_samples), 0);
+  int64_t sum = 0;
+  int64_t count = 0;
+  for (size_t i = 0; i < events.size(); ++i) {
+    size_t slot = i % static_cast<size_t>(window_samples);
+    if (count == window_samples) sum -= ring[slot];  // evict oldest
+    ring[slot] = events[i].value;
+    sum += events[i].value;
+    if (count < window_samples) ++count;
+    stats.final_count = count;
+    stats.final_sum = sum;
+    stats.checksum += sum;
+  }
+  return stats;
+}
+
 std::string Sha256Hex(const std::string& bytes) {
   // Standard SHA-256 (FIPS 180-4), implemented here so the replay
   // binary needs no crypto library dependency.
@@ -293,7 +332,8 @@ std::string ReportJson(const std::vector<Event>& events,
                        const std::vector<Incident>& incidents,
                        int64_t capture_end_ms, const Rules& rules,
                        const std::string& impl,
-                       const std::string& trace_sha256) {
+                       const std::string& trace_sha256,
+                       const WindowStats* window) {
   std::ostringstream out;
   out << "{\n";
   out << "  \"schema_version\": 1,\n";
@@ -315,7 +355,14 @@ std::string ReportJson(const std::vector<Event>& events,
         << ", \"end_ms\": " << inc.end_ms
         << ", \"open_at_end\": " << (inc.open_at_end ? "true" : "false") << "}";
   }
-  out << "]\n}\n";
+  out << "]";
+  if (window != nullptr) {
+    out << ",\n  \"window\": {\"window_samples\": " << window->window_samples
+        << ", \"final_count\": " << window->final_count
+        << ", \"final_sum\": " << window->final_sum
+        << ", \"checksum\": " << window->checksum << "}";
+  }
+  out << "\n}\n";
   return out.str();
 }
 
