@@ -1,0 +1,51 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[api,dev]"
+      - run: python -m pytest -q
+  cpp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Release build and CTest
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+          ctest --test-dir build --output-on-failure
+      - name: Sanitizer build and CTest
+        run: |
+          cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all"
+          cmake --build build-asan
+          ctest --test-dir build-asan --output-on-failure
+      - name: Regression gate (good candidate passes, bad fails)
+        run: |
+          ./build/tracerelay-replay --input fixtures/golden/events.csv \
+            --end-ms 1000 --config fixtures/golden/rules.conf \
+            --impl ring --output baseline.json
+          printf 'stall_ms=450\nflatline_samples=4\nwindow_samples=3\n' > candidate.conf
+          ./build/tracerelay-replay --input fixtures/golden/events.csv \
+            --end-ms 1000 --config candidate.conf \
+            --impl ring --output candidate.json
+          python3 -m tracerelay.compare \
+            --expected fixtures/golden/expected.json \
+            --baseline baseline.json --candidate baseline.json
+          set +e
+          python3 -m tracerelay.compare \
+            --expected fixtures/golden/expected.json \
+            --baseline baseline.json --candidate candidate.json
+          code=$?
+          set -e
+          echo "bad candidate gate exit: $code"
+          test "$code" -eq 1
