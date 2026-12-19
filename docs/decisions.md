@@ -41,3 +41,25 @@
     FastAPI adapter when installed, stdlib fallback with the same
     contract, loopback bind, per-device ingest tokens and a
     separate operator token. No-token mode is local-only demo.
+12. **Ring buffer parity before speed.** Reference window rescans
+    O(window) per sample; ring evicts oldest and updates the sum
+    in O(1). Reports carry a checksum over every intermediate
+    window sum, and tests plus the benchmark harness assert both
+    paths agree at window sizes 1 to 8192. Measured honestly:
+    ring is far faster at window 1024, slightly slower at
+    window 3, and end to end at small windows CSV parsing
+    dominates both paths.
+13. **Benchmark found a real ingest bug.** Duplicate checking
+    loaded the whole session per batch, so ingest degraded as
+    sessions grew (about 4,800 events/sec at 51,200 events).
+    Restricting the lookup to the batch's sequence numbers took
+    the same workload to about 169,000 events/sec. The before
+    number is kept in results/README.md, not hidden.
+14. **Evaluation labels by construction, split by session.**
+    Synthetic faults are injected with known onsets; threshold
+    is chosen on validation sessions and reported once on test
+    sessions. Perfect scores check rule correctness on clean
+    synthetic data, not hardware accuracy. A degraded threshold
+    is always reported alongside, so the evaluation visibly can
+    fail. Priority stays fewer false alarms over earlier alerts:
+    no credit for alerting before the labeled onset.
