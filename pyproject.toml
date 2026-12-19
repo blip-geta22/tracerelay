@@ -13,5 +13,8 @@ dependencies = []
 api = ["fastapi>=0.110", "uvicorn>=0.29"]
 dev = ["pytest", "httpx"]
 
+[tool.setuptools]
+packages = ["tracerelay"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
