@@ -185,15 +185,23 @@ class Store:
                     f"seq {event['seq']} appears twice in batch with different contents"
                 )
 
+        # Only the batch's seqs are needed for duplicate/conflict
+        # checks; loading the whole session per batch made ingest
+        # O(session) per batch (found by the Day 8 benchmark).
+        seqs = list(by_seq)
+        placeholders = ",".join("?" * len(seqs))
         existing = {
             row["seq"]: dict(row)
             for row in self._conn.execute(
                 "SELECT seq, device_elapsed_ms, observed_ms, value "
-                "FROM events WHERE session_id = ?",
-                (session_id,),
+                f"FROM events WHERE session_id = ? AND seq IN ({placeholders})",
+                (session_id, *seqs),
             )
-        }
-        max_observed = max((e["observed_ms"] for e in existing.values()), default=None)
+        } if seqs else {}
+        max_observed = self._conn.execute(
+            "SELECT MAX(observed_ms) FROM events WHERE session_id = ?",
+            (session_id,),
+        ).fetchone()[0]
 
         inserted = duplicates = 0
         prev_new_observed = max_observed

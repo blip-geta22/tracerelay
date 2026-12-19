@@ -1,0 +1,160 @@
+{
+  "schema_version": 1,
+  "machine": {
+    "cpu": "AMD EPYC 9D25 126-Core Processor",
+    "platform": "Linux-7.0.0-58-generic-x86_64-with-glibc2.39",
+    "python": "3.12.3"
+  },
+  "cli_end_to_end": [
+    {
+      "events": 10000,
+      "window_samples": 3,
+      "trace_sha256": "637c66beb1754cbb39b8f82be70c8d934f9b8d6d542af2552a4ec829eff93f7f",
+      "repeats": 5,
+      "reference": {
+        "median_s": 0.012357465000150114,
+        "min_s": 0.011981030000242754,
+        "max_s": 0.018569197000033455,
+        "events_per_s": 809227.4588581496
+      },
+      "ring": {
+        "median_s": 0.011995151000064652,
+        "min_s": 0.011904995999884704,
+        "max_s": 0.01204061999987971,
+        "events_per_s": 833670.2055644069
+      },
+      "window_checksum": 15452963,
+      "peak_child_rss_kb": 21344
+    },
+    {
+      "events": 10000,
+      "window_samples": 1024,
+      "trace_sha256": "637c66beb1754cbb39b8f82be70c8d934f9b8d6d542af2552a4ec829eff93f7f",
+      "repeats": 5,
+      "reference": {
+        "median_s": 0.017803988000196114,
+        "min_s": 0.017517077999855246,
+        "max_s": 0.01991580799995063,
+        "events_per_s": 561671.9130505957
+      },
+      "ring": {
+        "median_s": 0.012172717999874294,
+        "min_s": 0.01188268199985032,
+        "max_s": 0.012629454000034457,
+        "events_per_s": 821509.214302284
+      },
+      "window_checksum": 5005297756,
+      "peak_child_rss_kb": 21392
+    },
+    {
+      "events": 100000,
+      "window_samples": 3,
+      "trace_sha256": "81be37921dfdfcf90e2b24e9002e22bbfcaca7b3faa760ac97b0d2f4cef150fc",
+      "repeats": 5,
+      "reference": {
+        "median_s": 0.1123450469999625,
+        "min_s": 0.111643574000027,
+        "max_s": 0.1462090760001047,
+        "events_per_s": 890114.8975444674
+      },
+      "ring": {
+        "median_s": 0.11098944199966354,
+        "min_s": 0.10977911700001641,
+        "max_s": 0.14226023099990925,
+        "events_per_s": 900986.6001515995
+      },
+      "window_checksum": 153899780,
+      "peak_child_rss_kb": 36176
+    },
+    {
+      "events": 100000,
+      "window_samples": 1024,
+      "trace_sha256": "81be37921dfdfcf90e2b24e9002e22bbfcaca7b3faa760ac97b0d2f4cef150fc",
+      "repeats": 5,
+      "reference": {
+        "median_s": 0.17067284900031154,
+        "min_s": 0.16781873599984465,
+        "max_s": 0.21612968699992052,
+        "events_per_s": 585916.2754107272
+      },
+      "ring": {
+        "median_s": 0.114360010999917,
+        "min_s": 0.11154614800034324,
+        "max_s": 0.1361055249999481,
+        "events_per_s": 874431.5353386297
+      },
+      "window_checksum": 52266196500,
+      "peak_child_rss_kb": 36176
+    },
+    {
+      "events": 1000000,
+      "window_samples": 3,
+      "trace_sha256": "15e8937f182405b4fde0b24147be7cca98e0f9a7e23370a83ae0b86ab1b63caf",
+      "repeats": 5,
+      "reference": {
+        "median_s": 1.316160439000214,
+        "min_s": 1.2353799309998976,
+        "max_s": 1.4605832749998626,
+        "events_per_s": 759785.7908262486
+      },
+      "ring": {
+        "median_s": 1.2843641019999268,
+        "min_s": 1.260564316,
+        "max_s": 1.3673890780000875,
+        "events_per_s": 778595.4142153818
+      },
+      "window_checksum": 1535483280,
+      "peak_child_rss_kb": 223560
+    },
+    {
+      "events": 1000000,
+      "window_samples": 1024,
+      "trace_sha256": "15e8937f182405b4fde0b24147be7cca98e0f9a7e23370a83ae0b86ab1b63caf",
+      "repeats": 5,
+      "reference": {
+        "median_s": 1.891783169000064,
+        "min_s": 1.8415230640002846,
+        "max_s": 1.9685602290001043,
+        "events_per_s": 528601.8061618384
+      },
+      "ring": {
+        "median_s": 1.2803871629998866,
+        "min_s": 1.2583967229998052,
+        "max_s": 1.3044642769996244,
+        "events_per_s": 781013.7659120599
+      },
+      "window_checksum": 523840255056,
+      "peak_child_rss_kb": 223560
+    }
+  ],
+  "window_micro": [
+    {
+      "events": 1000000,
+      "window": 3,
+      "repeats": 5,
+      "checksum": 1535483280,
+      "reference_median_s": 0.00326945,
+      "ring_median_s": 0.00504635
+    },
+    {
+      "events": 1000000,
+      "window": 1024,
+      "repeats": 5,
+      "checksum": 523840255056,
+      "reference_median_s": 0.575073,
+      "ring_median_s": 0.00418062
+    }
+  ],
+  "ingest": {
+    "total_events": 51200,
+    "batch_size": 256,
+    "batches": 200,
+    "events_per_s": 168880.80172697522,
+    "batch_latency_ms": {
+      "p50": 1.4054289999876346,
+      "p95": 1.5616639998370374,
+      "p99": 2.9149649999453686
+    },
+    "note": "request-to-commit latency per 256-event batch, SQLite WAL synchronous NORMAL, single writer, in-process store API (no HTTP)"
+  }
+}
