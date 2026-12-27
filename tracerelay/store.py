@@ -17,7 +17,7 @@ import json
 import sqlite3
 from pathlib import Path
 
-from .contracts import HEADER, ID_RE, MAX_INT
+from .contracts import HEADER, ID_RE, MAX_INT, missing_seqs
 
 EVENT_FIELDS = ("seq", "device_elapsed_ms", "observed_ms", "value")
 
@@ -302,10 +302,8 @@ class Store:
         raw = self.export_csv(session_id)  # raises unless sealed
         rows = self._rows(session_id)
         seqs = [r["seq"] for r in rows]
-        missing = []
-        if seqs:
-            present = set(seqs)
-            missing = [s for s in range(min(seqs), max(seqs) + 1) if s not in present]
+        # Capped enumeration, exact count: seq span can be ~2^31.
+        missing, missing_count = missing_seqs(seqs)
         return {
             "schema_version": 1,
             "session_id": session["session_id"],
@@ -316,6 +314,7 @@ class Store:
             "events_sha256": hashlib.sha256(raw).hexdigest(),
             "event_count": len(rows),
             "seq_missing_within_bounds": missing,
+            "seq_missing_count": missing_count,
             "capture_span_ms": (
                 max(r["observed_ms"] for r in rows) - min(r["observed_ms"] for r in rows)
                 if rows else 0

@@ -20,6 +20,33 @@ HEADER = ["session_id", "device_id", "seq", "device_elapsed_ms", "observed_ms", 
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 INT_RE = re.compile(r"^(0|[1-9][0-9]*)$")  # canonical: no sign, no leading zeros
 MAX_INT = 2**31 - 1
+# Cap on how many missing seqs we enumerate. seq can jump to MAX_INT, so
+# expanding range(min, max) would allocate billions of entries for a
+# two-row fixture. The exact count is always reported; only the list
+# is capped.
+MAX_MISSING_LISTED = 10_000
+
+
+def missing_seqs(seqs) -> tuple[list, int]:
+    """Return (missing seqs within bounds, capped, exact missing count).
+
+    Walks gaps between sorted present seqs instead of expanding the
+    whole [min, max] range, so cost is O(rows + cap), never O(span).
+    """
+    if not seqs:
+        return [], 0
+    ordered = sorted(set(seqs))
+    listed: list = []
+    count = 0
+    for prev, cur in zip(ordered, ordered[1:]):
+        gap = cur - prev - 1
+        if gap <= 0:
+            continue
+        count += gap
+        room = MAX_MISSING_LISTED - len(listed)
+        if room > 0:
+            listed.extend(range(prev + 1, prev + 1 + min(gap, room)))
+    return listed, count
 
 
 class ContractError(ValueError):
@@ -67,7 +94,8 @@ def validate_fixture(fixture_dir: Path) -> dict:
     manifest = load_json(fixture_dir / "manifest.json")
     expected = load_json(fixture_dir / "expected.json")
 
-    if manifest.get("schema_version") != 1:
+    # type() is int, not ==: JSON true would otherwise pass as 1.
+    if type(manifest.get("schema_version")) is not int or manifest["schema_version"] != 1:
         raise ContractError(f"unsupported schema_version: {manifest.get('schema_version')!r}")
     session_id = _check_id("session_id", manifest.get("session_id"))
     device_id = _check_id("device_id", manifest.get("device_id"))
@@ -129,7 +157,7 @@ def validate_fixture(fixture_dir: Path) -> dict:
             raise ContractError(f"line {lineno}: observed_ms {observed} after capture_end_ms {capture_end}")
 
     # Expected-incident manifest: labels only, never computed here.
-    if expected.get("schema_version") != 1:
+    if type(expected.get("schema_version")) is not int or expected["schema_version"] != 1:
         raise ContractError("expected.json: unsupported schema_version")
     if expected.get("session_id") != session_id:
         raise ContractError("expected.json: session_id does not match manifest")
@@ -153,9 +181,7 @@ def validate_fixture(fixture_dir: Path) -> dict:
         if not isinstance(inc.get("open_at_end"), bool):
             raise ContractError(f"expected.json: incidents[{i}].open_at_end must be a boolean")
 
-    missing = []
-    if seqs:
-        missing = [s for s in range(min(seqs), max(seqs) + 1) if s not in seen_seq]
+    missing, missing_count = missing_seqs(seqs)
     return {
         "session_id": session_id,
         "device_id": device_id,
@@ -167,6 +193,7 @@ def validate_fixture(fixture_dir: Path) -> dict:
         "seq_min": min(seqs) if seqs else None,
         "seq_max": max(seqs) if seqs else None,
         "seq_missing": missing,
+        "seq_missing_count": missing_count,
         "incidents": incidents,
     }
 
@@ -189,7 +216,12 @@ def main(argv=None) -> int:
     if s["seq_min"] is not None:
         print(
             f"sequence       : seq {s['seq_min']}..{s['seq_max']}, "
-            f"{len(s['seq_missing'])} missing within bounds"
+            f"{s['seq_missing_count']} missing within bounds"
+            + (
+                f" (first {len(s['seq_missing'])} listed)"
+                if s["seq_missing_count"] > len(s["seq_missing"])
+                else ""
+            )
         )
     print(f"expected.json  : OK ({len(s['incidents'])} incident(s))")
     for inc in s["incidents"]:
